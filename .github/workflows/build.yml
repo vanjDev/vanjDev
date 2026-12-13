@@ -1,0 +1,38 @@
+name: Build profile cards
+
+on:
+  push:
+    branches: [main]
+    paths: [profile.json, scripts/**, .github/workflows/build.yml]
+  schedule:
+    - cron: "7 16 * * *" # 00:07 Manila
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: profile-cards
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Render SVGs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/build.py --out dist
+
+      - name: Publish to output branch
+        uses: crazy-max/ghaction-github-pages@v4
+        with:
+          target_branch: output
+          build_dir: dist
+          keep_history: false
+          commit_message: "chore: refresh profile cards"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

@@ -1,0 +1,45 @@
+{
+  "login": "vanjDev",
+  "name": "Jhevan Baque",
+  "tagline": "Building web products, automation, and developer tools.",
+  "meta": ["CS @ FEU Tech", "Manila, PH", "byvanj.com"],
+  "links": [
+    { "label": "byvanj.com", "url": "https://byvanj.com" },
+    { "label": "LinkedIn", "url": "https://www.linkedin.com/in/jhevanpb/" }
+  ],
+  "stack": ["Rust", "Python", "TypeScript", "React", "Go", "Linux"],
+  "projects": [
+    {
+      "slug": "botly",
+      "title": "Botly",
+      "kind": "Product",
+      "url": "https://bot.byvanj.com",
+      "description": "Configure, version, and run Discord bots from a no-code panel.",
+      "tags": ["Rust", "Discord", "Live"]
+    },
+    {
+      "slug": "lirip",
+      "title": "Lirip",
+      "kind": "Product",
+      "url": "https://lirip.byvanj.com",
+      "description": "Create decks, import PDFs, and practice with flashcards, Learn mode, and timed tests.",
+      "tags": ["Python", "Study", "Live"]
+    },
+    {
+      "slug": "obscura",
+      "title": "Obscura",
+      "kind": "Thesis · Best Thesis, CS Expo 2026",
+      "url": "https://tambytes.com",
+      "description": "Tests whether invisible watermarks survive image edits.",
+      "tags": ["Python", "Security", "Rust core"]
+    },
+    {
+      "slug": "ubelt",
+      "title": "UBelt Hangout",
+      "kind": "Roblox · Kathang Likha",
+      "url": "https://www.roblox.com/games/111714301542088",
+      "description": "A social hangout inspired by Manila's University Belt.",
+      "tags": ["Luau", "Roblox"]
+    }
+  ]
+}
