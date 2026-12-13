@@ -11,6 +11,7 @@ GitHub GraphQL API.
 from __future__ import annotations
 
 import argparse
+import base64
 import datetime as dt
 import json
 import os
@@ -20,8 +21,15 @@ from html import escape
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif"
-MONO = "ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,monospace"
+FONT = "Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif"
+WEIGHTS = (400, 600, 700)
+METRICS = json.loads((ROOT / "fonts" / "metrics.json").read_text())
+# SVGs shown through <img> cannot fetch fonts, so the subset Inter files are inlined.
+FONT_FACES = "".join(
+    "@font-face{font-family:Inter;font-weight:%d;src:url(data:font/woff2;base64,%s) format('woff2')}"
+    % (w, base64.b64encode((ROOT / "fonts" / f"inter-{w}.woff2").read_bytes()).decode())
+    for w in WEIGHTS
+)
 
 THEMES = {
     "dark": {
@@ -59,21 +67,10 @@ LEVELS = {"NONE": 0, "FIRST_QUARTILE": 1, "SECOND_QUARTILE": 2, "THIRD_QUARTILE"
 
 # ---------------------------------------------------------------- helpers
 
-def text_width(s: str, size: float, bold: bool = False) -> float:
-    """Rough width estimate for the system sans stack (no font metrics available)."""
-    w = 0.0
-    for ch in s:
-        if ch in "il.,:;'|!·":
-            w += 0.28
-        elif ch in "mwMW":
-            w += 0.86
-        elif ch.isupper():
-            w += 0.66
-        elif ch == " ":
-            w += 0.28
-        else:
-            w += 0.54
-    return w * size * (1.06 if bold else 1.0) * 0.96
+def text_width(s: str, size: float, weight: int = 400, tracking: float = 0) -> float:
+    """Advance width from Inter's real metrics (kerning ignored)."""
+    m = METRICS[str(weight)]
+    return sum(m.get(ch, 0.6) for ch in s) * size + tracking * len(s)
 
 
 def wrap(s: str, size: float, max_w: float, max_lines: int) -> list[str]:
@@ -96,8 +93,9 @@ def wrap(s: str, size: float, max_w: float, max_lines: int) -> list[str]:
 def svg(width: int, height: int, body: str, t: dict, label: str) -> str:
     return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img" aria-label="{escape(label)}">
 <style>
-  text {{ font-family: {FONT}; }}
-  .mono {{ font-family: {MONO}; }}
+  {FONT_FACES}
+  text {{ font-family: {FONT}; font-feature-settings: 'tnum' 0, 'calt' 1; text-rendering: geometricPrecision; }}
+  .num {{ font-feature-settings: 'tnum' 1; }}
 {ANIM if ANIMATE else ''}</style>
 <rect x=".5" y=".5" width="{width - 1}" height="{height - 1}" rx="12" fill="{t['panel']}" stroke="{t['border']}"/>
 {body}
@@ -142,9 +140,9 @@ def hero(p: dict, t: dict) -> str:
 <g clip-path="url(#c)">{grid}<circle cx="112" cy="115" r="120" fill="url(#g)"/></g>
 <g class="rise">{mark(52, 58, 0.72, t['mark'])}</g>
 <g class="rise" style="animation-delay:.12s">
-  <text x="210" y="80" font-size="30" font-weight="700" fill="{t['text']}" letter-spacing="-.4">{escape(p['name'])}</text>
+  <text x="210" y="80" font-size="30" font-weight="700" fill="{t['text']}" letter-spacing="-.9">{escape(p['name'])}</text>
   <text x="210" y="110" font-size="16" fill="{t['muted']}">{escape(p['tagline'])}</text>
-  <text x="210" y="138" font-size="12.5" fill="{t['accent']}" class="mono">{meta}</text>
+  <text x="210" y="138" font-size="13" font-weight="600" fill="{t['accent']}" letter-spacing=".1">{meta}</text>
 </g>
 <g class="rise" style="animation-delay:.24s">{''.join(pills)}</g>"""
     return svg(W, H, body, t, f"{p['name']} — {p['tagline']}")
@@ -162,10 +160,10 @@ def project(pr: dict, t: dict, delay: float = 0) -> str:
         el, w = pill(x, H - 42, tag, t, 11.5)
         tags.append(el)
         x += w + 6
-    tw = text_width(pr["title"], 18, bold=True)
+    tw = text_width(pr["title"], 18, 700, -0.3)
     body = f"""<g class="rise" style="animation-delay:{delay}s">
-  <text x="24" y="34" font-size="11" font-weight="600" fill="{t['accent']}" letter-spacing=".8">{escape(pr['kind'].upper())}</text>
-  <text x="24" y="60" font-size="18" font-weight="700" fill="{t['text']}">{escape(pr['title'])}</text>
+  <text x="24" y="34" font-size="10.5" font-weight="600" fill="{t['accent']}" letter-spacing="1">{escape(pr['kind'].upper())}</text>
+  <text x="24" y="60" font-size="18" font-weight="700" fill="{t['text']}" letter-spacing="-.3">{escape(pr['title'])}</text>
   <path d="M{24 + tw + 10:.1f} 56 l7 -7 m-5 0 h5 v5" fill="none" stroke="{t['muted']}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
   {desc}
   {''.join(tags)}
@@ -191,7 +189,7 @@ def activity(a: dict, t: dict) -> str:
     col = (W - 48) / len(stats)
     nums = "".join(
         f'<g class="rise" style="animation-delay:{i * .08:.2f}s">'
-        f'<text x="{24 + col * i + col / 2:.1f}" y="58" font-size="26" font-weight="700" fill="{t["text"]}" text-anchor="middle">{v}</text>'
+        f'<text x="{24 + col * i + col / 2:.1f}" y="58" font-size="26" font-weight="700" fill="{t["text"]}" text-anchor="middle" letter-spacing="-.6" class="num">{v}</text>'
         f'<text x="{24 + col * i + col / 2:.1f}" y="80" font-size="12" fill="{t["muted"]}" text-anchor="middle">{escape(l)}</text></g>'
         for i, (v, l) in enumerate(stats)
     )

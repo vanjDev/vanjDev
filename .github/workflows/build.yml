@@ -3,7 +3,7 @@ name: Build profile cards
 on:
   push:
     branches: [main]
-    paths: [profile.json, scripts/**, .github/workflows/build.yml]
+    paths: [profile.json, fonts/**, scripts/**, .github/workflows/build.yml]
   schedule:
     - cron: "7 16 * * *" # 00:07 Manila
   workflow_dispatch:
