@@ -28,7 +28,8 @@
     {
       "slug": "obscura",
       "title": "Obscura",
-      "kind": "Thesis · Best Thesis, CS Expo 2026",
+      "kind": "Thesis",
+      "award": "Best Thesis, CS Expo 2026",
       "url": "https://tambytes.com",
       "description": "Tests whether invisible watermarks survive image edits.",
       "tags": ["Python", "Security", "Rust core"]
@@ -36,7 +37,8 @@
     {
       "slug": "ubelt",
       "title": "UBelt Hangout",
-      "kind": "Roblox · Kathang Likha",
+      "kind": "Roblox",
+      "note": "Kathang Likha",
       "url": "https://www.roblox.com/games/111714301542088",
       "description": "A social hangout inspired by Manila's University Belt.",
       "tags": ["Luau", "Roblox"]

@@ -22,14 +22,16 @@ from html import escape
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-FONT = "Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif"
-WEIGHTS = (400, 600, 700)
+FALLBACK = "-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif"
 METRICS = json.loads((ROOT / "fonts" / "metrics.json").read_text())
-# SVGs shown through <img> cannot fetch fonts, so the subset Inter files are inlined.
+# Inter for UI text (400/500/600); Inter Display, the cut drawn for large sizes,
+# for headings and numbers (700). SVGs shown through <img> cannot fetch fonts, so
+# the subsets are inlined.
 FONT_FACES = "".join(
-    "@font-face{font-family:Inter;font-weight:%d;src:url(data:font/woff2;base64,%s) format('woff2')}"
-    % (w, base64.b64encode((ROOT / "fonts" / f"inter-{w}.woff2").read_bytes()).decode())
-    for w in WEIGHTS
+    "@font-face{font-family:%s;font-weight:%s;src:url(data:font/woff2;base64,%s) format('woff2')}"
+    % ("InterDisplay" if key.startswith("display") else "Inter", key.split("-")[1],
+       base64.b64encode((ROOT / "fonts" / f"{key}.woff2").read_bytes()).decode())
+    for key in METRICS
 )
 
 ICONS = json.loads((ROOT / "icons.json").read_text())
@@ -38,14 +40,14 @@ THEMES = {
     "dark": {
         "key": "dark",
         "bg": "#0d1117", "panel": "#0d1117", "border": "#262c36", "grid": "#161b22",
-        "text": "#e6edf3", "muted": "#8b949e", "accent": "#4493f8", "pill": "#151b23",
+        "text": "#e6edf3", "soft": "#c9d1d9", "muted": "#8b949e", "accent": "#4493f8", "pill": "#151b23",
         "mark": "#e6edf3", "glow": ".22",
         "heat": ["#151b23", "#0e2a4f", "#1a4b8c", "#2f72d0", "#6aa8ff"],
     },
     "light": {
         "key": "light",
         "bg": "#ffffff", "panel": "#ffffff", "border": "#d1d9e0", "grid": "#f3f5f7",
-        "text": "#1f2328", "muted": "#59636e", "accent": "#0969da", "pill": "#f6f8fa",
+        "text": "#1f2328", "soft": "#31373d", "muted": "#59636e", "accent": "#0969da", "pill": "#f6f8fa",
         "mark": "#1f2328", "glow": ".12",
         "heat": ["#eff2f5", "#c6dcf5", "#8ab8ec", "#3d86d9", "#0b5cba"],
     },
@@ -74,7 +76,7 @@ LEVELS = {"NONE": 0, "FIRST_QUARTILE": 1, "SECOND_QUARTILE": 2, "THIRD_QUARTILE"
 
 def text_width(s: str, size: float, weight: int = 400, tracking: float = 0) -> float:
     """Advance width from Inter's real metrics (kerning ignored)."""
-    m = METRICS[str(weight)]
+    m = METRICS["display-700" if weight == 700 else f"text-{weight}"]
     return sum(m.get(ch, 0.6) for ch in s) * size + tracking * len(s)
 
 
@@ -99,7 +101,8 @@ def svg(width: int, height: int, body: str, t: dict, label: str) -> str:
     return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img" aria-label="{escape(label)}">
 <style>
   {FONT_FACES}
-  text {{ font-family: {FONT}; font-feature-settings: 'tnum' 0, 'calt' 1; text-rendering: geometricPrecision; }}
+  text {{ font-family: Inter,{FALLBACK}; font-kerning: normal; text-rendering: geometricPrecision; }}
+  .d {{ font-family: InterDisplay,Inter,{FALLBACK}; }}
   .num {{ font-feature-settings: 'tnum' 1; }}
 {ANIM if ANIMATE else ''}</style>
 <rect x=".5" y=".5" width="{width - 1}" height="{height - 1}" rx="12" fill="{t['panel']}" stroke="{t['border']}"/>
@@ -108,12 +111,12 @@ def svg(width: int, height: int, body: str, t: dict, label: str) -> str:
 """
 
 
-def icon(label: str, x: float, y: float, s: float, t: dict) -> str:
+def icon(label: str, x: float, y: float, s: float, t: dict, color: str | None = None) -> str:
     """Brand/outline glyph for a tag ("Rust core" uses the Rust icon), or "" if none."""
     ic = ICONS.get(label.lower().split()[0])
     if not ic:
         return ""
-    c = ic[t["key"]]
+    c = color or ic[t["key"]]
     c = t.get(c, c)
     if ic["kind"] == "dot":
         r = s / 2
@@ -128,10 +131,10 @@ def pill(x: float, y: float, label: str, t: dict, size: float = 12) -> tuple[str
     s = round(size + 1)
     glyph = icon(label, x + 9, y + (24 - s) / 2, s, t)
     lead = 9 + s + 6 if glyph else 10
-    w = lead + text_width(label, size) + 10
+    w = lead + text_width(label, size, 500) + 11
     return (
         f'<rect x="{x:.1f}" y="{y}" width="{w:.1f}" height="24" rx="12" fill="{t["pill"]}" stroke="{t["border"]}"/>'
-        f'{glyph}<text x="{x + lead:.1f}" y="{y + 16}" font-size="{size}" fill="{t["muted"]}">{escape(label)}</text>',
+        f'{glyph}<text x="{x + lead:.1f}" y="{y + 16}" font-size="{size}" font-weight="500" fill="{t["soft"]}">{escape(label)}</text>',
         w,
     )
 
@@ -164,12 +167,29 @@ def hero(p: dict, t: dict) -> str:
 <g clip-path="url(#c)">{grid}<circle cx="112" cy="115" r="120" fill="url(#g)"/></g>
 <g class="rise">{mark(52, 58, 0.72, t['mark'])}</g>
 <g class="rise" style="animation-delay:.12s">
-  <text x="210" y="80" font-size="30" font-weight="700" fill="{t['text']}" letter-spacing="-.9">{escape(p['name'])}</text>
+  <text x="210" y="80" font-size="32" font-weight="700" fill="{t['text']}" letter-spacing="-.4" class="d">{escape(p['name'])}</text>
   <text x="210" y="110" font-size="16" fill="{t['muted']}">{escape(p['tagline'])}</text>
-  <text x="210" y="138" font-size="13" font-weight="600" fill="{t['accent']}" letter-spacing=".1">{meta}</text>
+  <text x="210" y="138" font-size="13" font-weight="500" fill="{t['accent']}">{meta}</text>
 </g>
 <g class="rise" style="animation-delay:.24s">{''.join(pills)}</g>"""
     return svg(W, H, body, t, f"{p['name']} — {p['tagline']}")
+
+
+def kind_line(pr: dict, t: dict, x: float = 24, y: float = 34) -> str:
+    """KIND label with its icon, then an optional award (trophy) or note, in muted caps."""
+    def caps(s: str, x: float, color: str, glyph: str | None, gcolor: str | None) -> tuple[str, float]:
+        g = icon(glyph, x, y - 10.5, 13, t, gcolor) if glyph else ""
+        tx = x + 19 if g else x
+        s = s.upper()
+        el = f'{g}<text x="{tx:.1f}" y="{y}" font-size="10.5" font-weight="600" fill="{color}" letter-spacing="1">{escape(s)}</text>'
+        return el, tx + text_width(s, 10.5, 600, 1)
+
+    out, end = caps(pr["kind"], x, t["accent"], pr["kind"], "accent")
+    for extra, glyph in ((pr.get("award"), "award"), (pr.get("note"), None)):
+        if extra:
+            el, end = caps(extra, end + 14, t["muted"], glyph, None)
+            out += el
+    return out
 
 
 def project(pr: dict, t: dict, delay: float = 0) -> str:
@@ -184,10 +204,10 @@ def project(pr: dict, t: dict, delay: float = 0) -> str:
         el, w = pill(x, H - 42, tag, t, 11.5)
         tags.append(el)
         x += w + 6
-    tw = text_width(pr["title"], 18, 700, -0.3)
+    tw = text_width(pr["title"], 19, 700, -0.2)
     body = f"""<g class="rise" style="animation-delay:{delay}s">
-  <text x="24" y="34" font-size="10.5" font-weight="600" fill="{t['accent']}" letter-spacing="1">{escape(pr['kind'].upper())}</text>
-  <text x="24" y="60" font-size="18" font-weight="700" fill="{t['text']}" letter-spacing="-.3">{escape(pr['title'])}</text>
+  {kind_line(pr, t)}
+  <text x="24" y="61" font-size="19" font-weight="700" fill="{t['text']}" letter-spacing="-.2" class="d">{escape(pr['title'])}</text>
   <path d="M{24 + tw + 10:.1f} 56 l7 -7 m-5 0 h5 v5" fill="none" stroke="{t['muted']}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
   {desc}
   {''.join(tags)}
@@ -213,7 +233,7 @@ def activity(a: dict, t: dict) -> str:
     col = (W - 48) / len(stats)
     nums = "".join(
         f'<g class="rise" style="animation-delay:{i * .08:.2f}s">'
-        f'<text x="{24 + col * i + col / 2:.1f}" y="58" font-size="26" font-weight="700" fill="{t["text"]}" text-anchor="middle" letter-spacing="-.6" class="num">{v}</text>'
+        f'<text x="{24 + col * i + col / 2:.1f}" y="58" font-size="28" font-weight="700" fill="{t["text"]}" text-anchor="middle" letter-spacing="-.3" class="d num">{v}</text>'
         f'<text x="{24 + col * i + col / 2:.1f}" y="80" font-size="12" fill="{t["muted"]}" text-anchor="middle">{escape(l)}</text></g>'
         for i, (v, l) in enumerate(stats)
     )
