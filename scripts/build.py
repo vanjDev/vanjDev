@@ -31,14 +31,18 @@ FONT_FACES = "".join(
     for w in WEIGHTS
 )
 
+ICONS = json.loads((ROOT / "icons.json").read_text())
+
 THEMES = {
     "dark": {
+        "key": "dark",
         "bg": "#0d1117", "panel": "#0d1117", "border": "#262c36", "grid": "#161b22",
         "text": "#e6edf3", "muted": "#8b949e", "accent": "#4493f8", "pill": "#151b23",
         "mark": "#e6edf3", "glow": ".22",
         "heat": ["#151b23", "#0e2a4f", "#1a4b8c", "#2f72d0", "#6aa8ff"],
     },
     "light": {
+        "key": "light",
         "bg": "#ffffff", "panel": "#ffffff", "border": "#d1d9e0", "grid": "#f3f5f7",
         "text": "#1f2328", "muted": "#59636e", "accent": "#0969da", "pill": "#f6f8fa",
         "mark": "#1f2328", "glow": ".12",
@@ -103,11 +107,30 @@ def svg(width: int, height: int, body: str, t: dict, label: str) -> str:
 """
 
 
+def icon(label: str, x: float, y: float, s: float, t: dict) -> str:
+    """Brand/outline glyph for a tag ("Rust core" uses the Rust icon), or "" if none."""
+    ic = ICONS.get(label.lower().split()[0])
+    if not ic:
+        return ""
+    c = ic[t["key"]]
+    c = t.get(c, c)
+    if ic["kind"] == "dot":
+        r = s / 2
+        return (f'<circle cx="{x + r:.1f}" cy="{y + r:.1f}" r="{r * .9:.1f}" fill="{c}" opacity=".25"/>'
+                f'<circle cx="{x + r:.1f}" cy="{y + r:.1f}" r="{r * .45:.1f}" fill="{c}"/>')
+    paint = (f'fill="{c}"' if ic["kind"] == "fill" else
+             f'fill="none" stroke="{c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"')
+    return f'<path transform="translate({x:.1f} {y:.1f}) scale({s / 24:.4f})" d="{ic["d"]}" {paint}/>'
+
+
 def pill(x: float, y: float, label: str, t: dict, size: float = 12) -> tuple[str, float]:
-    w = text_width(label, size) + 20
+    s = round(size + 1)
+    glyph = icon(label, x + 9, y + (24 - s) / 2, s, t)
+    lead = 9 + s + 6 if glyph else 10
+    w = lead + text_width(label, size) + 10
     return (
         f'<rect x="{x:.1f}" y="{y}" width="{w:.1f}" height="24" rx="12" fill="{t["pill"]}" stroke="{t["border"]}"/>'
-        f'<text x="{x + w / 2:.1f}" y="{y + 16}" font-size="{size}" fill="{t["muted"]}" text-anchor="middle">{escape(label)}</text>',
+        f'{glyph}<text x="{x + lead:.1f}" y="{y + 16}" font-size="{size}" fill="{t["muted"]}">{escape(label)}</text>',
         w,
     )
 
