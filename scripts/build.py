@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import hashlib
 import datetime as dt
 import json
 import os
@@ -312,10 +313,16 @@ RAW = "https://raw.githubusercontent.com/{login}/{login}/output"
 
 def readme(p: dict) -> str:
     base = RAW.format(login=p["login"])
+    # Hash of everything that shapes the cards: a design change gives new image URLs,
+    # so browsers and GitHub skip their cached copies.
+    h = hashlib.sha1()
+    for f in ["profile.json", "icons.json", "scripts/build.py", *sorted(str(x.relative_to(ROOT)) for x in (ROOT / "fonts").iterdir())]:
+        h.update((ROOT / f).read_bytes())
+    v = f"?v={h.hexdigest()[:8]}"
 
     def pic(name: str, alt: str, width: str, href: str | None = None) -> str:
-        s = (f'<picture><source media="(prefers-color-scheme: dark)" srcset="{base}/{name}-dark.svg">'
-             f'<img src="{base}/{name}-light.svg" alt="{escape(alt)}" width="{width}"></picture>')
+        s = (f'<picture><source media="(prefers-color-scheme: dark)" srcset="{base}/{name}-dark.svg{v}">'
+             f'<img src="{base}/{name}-light.svg{v}" alt="{escape(alt)}" width="{width}"></picture>')
         return f'<a href="{href}">{s}</a>' if href else s
 
     rows = [pic("hero", f"{p['name']} — {p['tagline']}", "100%", p["links"][0]["url"])]
